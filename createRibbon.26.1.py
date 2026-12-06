@@ -7,8 +7,7 @@ Create custom ribbons and ribbons based on joint chains.
 TO DO:
 - fix the create nurbs from curves function !! + make work on non closed curves
 - make create ribbon from surface work
-- make get joint chain function work even with multiple child joints
-- add visibility option for tweak controls
+- instead of saving edge selection, create temp curves immediately from selection to get openings at correct locations??
 
 """
 
@@ -17,6 +16,22 @@ import maya.cmds as cmds
 import maya.api.OpenMaya as om
 import functools
 import math
+
+
+# VARIABLES
+
+# ribbonName: str,
+# globalScale: float,
+# addControls: bool,
+# controlSize: float,
+# spans: int,
+# midControls: int,
+# ribbonSize: float,
+# orientation: str,
+# facingAxis: str,
+# addTweakControls: bool,
+# addFKhybridControls: bool,
+# addIKspline: bool
 
 
 
@@ -210,8 +225,6 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
     
     cmds.text(label="Global scale:")
     globalScaleField = cmds.floatField(value=1, precision=2, width=50)
-
-    createColumnLayout(parent=layout1)
     
     cmds.text(label="Add controls:")
     addControlsBox = cmds.checkBox(label="",
@@ -231,15 +244,15 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
     customMidControlsField = cmds.intField(value=1, width=50)
 
     cmds.text(label="Ribbon size:")
-    ribbonSizeField = cmds.floatField(value=50, precision=2, width=50)
-
-    cmds.text("Direction:")
-    directionMenu = cmds.optionMenu()
-    cmds.menuItem(label="Horizontal")
-    cmds.menuItem(label="Vertical")
+    ribbonSizeField = cmds.floatField(value=5, precision=2, width=50)
 
     cmds.text("Orientation:")
     orientationMenu = cmds.optionMenu()
+    cmds.menuItem(label="Horizontal")
+    cmds.menuItem(label="Vertical")
+
+    cmds.text("Facing Axis:")
+    axisMenu = cmds.optionMenu()
     cmds.menuItem(label="X")
     cmds.menuItem(label="Y")
     cmds.menuItem(label="Z")
@@ -256,13 +269,13 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
     jointMidControlsField = cmds.intField(value=1, width=50)
 
     cmds.text(label="Tweak controls:")
-    tweakControlsBox = cmds.checkBox(label="", enable=True, value=True)
+    addTweakControlsBox = cmds.checkBox(label="", enable=True, value=True)
 
     cmds.text(label="FK hybrid controls:")
-    FKhybridControlsBox = cmds.checkBox(label="", enable=True, value=False)
+    addFKhybridControlsBox = cmds.checkBox(label="", enable=True, value=False)
     
     cmds.text(label="IK spline:")
-    IKsplineBox = cmds.checkBox(label="", enable=True, value=False)
+    addIKsplineBox = cmds.checkBox(label="", enable=True, value=False)
     
     # apply button
     cmds.separator(height=1, style="none", enableBackground=False, parent=layout3)
@@ -333,7 +346,7 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
                                             #   controlOffsetField,
                                             #   controlRatioMenu,
                                               jointMidControlsField,
-                                              IKsplineBox),
+                                              addIKsplineBox),
                   offCommand=functools.partial(toggleControlOptions,
                                               addControlsBox,
                                               controlSizeField,
@@ -341,7 +354,7 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
                                             #   controlOffsetField,
                                             #   controlRatioMenu,
                                               jointMidControlsField,
-                                              IKsplineBox))
+                                              addIKsplineBox))
     
     
     # custom ribbon button
@@ -354,8 +367,8 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
                                           spansField,
                                           customMidControlsField,
                                           ribbonSizeField,
-                                          directionMenu,
-                                          orientationMenu))
+                                          orientationMenu,
+                                          axisMenu))
     
     # joint ribbon button
     cmds.button(createJointRibbonButton, edit=True,
@@ -365,9 +378,9 @@ def createUI(buildCustomRibbon, buildJointRibbon, buildSurfaceRibbon):
                                           addControlsBox,
                                           controlSizeField,
                                           jointMidControlsField,
-                                          tweakControlsBox,
-                                          FKhybridControlsBox,
-                                          IKsplineBox))
+                                          addTweakControlsBox,
+                                          addFKhybridControlsBox,
+                                          addIKsplineBox))
 
     """
     # curve buttons
@@ -499,6 +512,64 @@ def connectRibbonToJoints(jointChain: list[str],
 
 
 
+def setDrawingOverrides(object: str, colour: str):
+    """ Set drawing overrides for a specific object.
+    
+    Colours:
+    - Red
+    - Orange
+    - Yellow
+    - Green
+    - Cyan
+    - Blue
+    - Purple
+    - Pink
+    - White """
+
+    cmds.setAttr(f"{object}.overrideEnabled", True)
+
+    if colour == "red":
+        cmds.setAttr(f"{object}.overrideRGBColors", True)
+        cmds.setAttr(f"{object}.overrideColorR", 1)
+        cmds.setAttr(f"{object}.overrideColorG", 0.2)
+        cmds.setAttr(f"{object}.overrideColorB", 0.1)
+
+    elif colour == "orange":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 24)
+
+    elif colour == "yellow":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 25)
+
+    elif colour == "green":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 26)
+
+    elif colour == "cyan":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 28)
+
+    elif colour == "blue":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 29)
+
+    elif colour == "purple":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 30)
+
+    elif colour == "pink":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 31)
+
+    elif colour == "white":
+        cmds.setAttr(f"{object}.overrideRGBColors", True)
+        cmds.setAttr(f"{object}.overrideColorR", 1)
+        cmds.setAttr(f"{object}.overrideColorG", 1)
+        cmds.setAttr(f"{object}.overrideColorB", 0.6)
+
+
+
 def _______________GET_______________(): pass
 
 
@@ -528,14 +599,24 @@ def getJointChain(startJoint: str, endJoint: str) -> list[str]:
     
     Return joint chain. """
 
-    # check if end joint is in start joint chain
-    descendents = cmds.listRelatives(startJoint, type="joint", allDescendents=True)
-    descendents.reverse()
-    result = False
+    rootChildren = cmds.listRelatives(startJoint, type="joint", children=True)
 
-    for child in descendents:
-        if child == endJoint:
-            result = True
+    for rootChild in rootChildren:
+        # check if end joint is in child joint chain
+        descendents = cmds.listRelatives(rootChild, type="joint", allDescendents=True)
+        descendents.reverse()
+        result = False
+
+        for child in descendents:
+            if child == endJoint:
+                result = True
+                break
+
+        if result == True:
+            # set children
+            children = cmds.listRelatives(rootChild, type="joint", allDescendents=True)
+            children.append(rootChild)
+            children.reverse()
             break
 
     if result == False:
@@ -545,7 +626,7 @@ def getJointChain(startJoint: str, endJoint: str) -> list[str]:
     # get joint chain
     jointChain = [startJoint]
 
-    for joint in descendents:
+    for joint in children:
         jointChain.append(joint)
         if joint == endJoint:
             break
@@ -625,132 +706,23 @@ def getRibbonWidth(ribbonName: str,
 def _______________CREATE_______________(): pass
 
 
-# def createFollicles(ribbonName: str,
-#                     jointChain: list[str] = [],
-#                     isJointRibbon = False) -> list[str]:
-#     """
-#     Create the follicles and connect to ribbon.
-
-#     Return list of follicles.
-#     """
-
-#     follicleName = f"{ribbonName}_FOLLICLE#"
-#     ribbonShape = f"{ribbonName}_RIBBONShape"
-#     follicleGroup = f"{ribbonName}_follicles"
-#     follicleList = []
-    
-#     # create follicle group
-#     cmds.group(empty=True, name=follicleGroup)
-    
-#     cmds.select(clear=True)
-#     cmds.select(f"{ribbonName}_RIBBON")
-
-    
-#     # get ribbon cvs
-#     cvList = cmds.ls(f"{ribbonName}_RIBBON.cv[*][0]", flatten=True)
-
-#     # remove extra cvs at start and end of ribbon
-#     cvList.pop(1)
-#     cvList.pop(-2)
-
-#     cvPositions = []
-
-#     for cv in cvList:
-#         cv_pos = cmds.pointPosition(cv, w=True)
-#         cps = cmds.createNode("closestPointOnSurface")
-#         cmds.connectAttr(f"{ribbonName}_RIBBON.local", f"{cps}.inputSurface", force=True)
-#         cmds.setAttr(f"{cps}.inPosition", *cv_pos, type="double3")
-#         u = cmds.getAttr(f"{cps}.parameterU")
-#         cmds.delete(cps)
-
-#         cvPositions.append(u)
-
-#     maxValueU = cmds.getAttr(f"{ribbonName}_RIBBON.maxValueU")
-    
-
-#     for i, valueU in enumerate(cvPositions):
-#         if isJointRibbon:
-#             follicleName = f"{jointChain[i]}_FOLLICLE"
-
-#         # create and connect follicle shape and transform
-#         follicleTransform = cmds.createNode("transform", name=follicleName)
-#         follicleShape = cmds.createNode("follicle", name=(f"{follicleName}Shape"), parent=follicleTransform)
-
-#         follicleList.append(follicleTransform)
-
-#         cmds.connectAttr(f"{follicleShape}.outTranslate", f"{follicleTransform}.translate")
-#         cmds.connectAttr(f"{follicleShape}.outRotate", f"{follicleTransform}.rotate")
-
-#         # set simulation method to static
-#         cmds.setAttr(f"{follicleShape}.simulationMethod", 0)
-
-#         # connect ribbon to influence follicle
-#         cmds.connectAttr(f"{ribbonShape}.local", f"{follicleShape}.inputSurface")
-#         cmds.connectAttr(f"{ribbonShape}.worldMatrix[0]", f"{follicleShape}.inputWorldMatrix")
-
-#         # move follicle to correct position
-#         cmds.setAttr(f"{follicleShape}.parameterV", 0.5)
-#         cmds.setAttr(f"{follicleShape}.parameterU", valueU / maxValueU)
-
-#         # add to follicle group
-#         cmds.parent(follicleTransform, follicleGroup)
-
-
-#     return follicleList
-
-
-
-# def createBindJoints(ribbonName: str,
-#                      globalScale: float,
-#                      follicleList: list[str],
-#                      isJointRibbon = False):
-#     """
-#     Create bind joints for each follicle.
-
-#     Return list of bind joints.
-#     """
-
-#     bindJointName = ribbonName + "_BINDJNT#"
-#     bindJointList = []
-#     bindJointRadius = 0.05 * globalScale
-
-#     for follicle in follicleList:
-#         if isJointRibbon:
-#             follicleName = "_".join(follicle.split("_")[:-1])
-#             bindJointName = f"{follicleName}_BINDJNT"
-
-#         # create joints, parent to follicles, and add to the bind joint list
-#         cmds.select(clear=True)
-#         bindJoint = cmds.joint(name=bindJointName, radius=bindJointRadius)
-#         cmds.matchTransform(bindJoint, follicle)
-#         cmds.makeIdentity(apply=True, rotate=True, translate=True)
-
-#         cmds.setAttr((bindJoint + ".rotateX"), 90)
-#         cmds.makeIdentity(bindJoint, apply=True, rotate=True)
-
-#         cmds.parent(bindJoint, follicle)
-#         bindJointList.append(bindJoint)
-
-#         cmds.select(clear=True)
-
-#     return bindJointList
-
-
 def createFollowJoints(ribbonName: str,
                        globalScale: float,
-                       jointChain: list[str] = []) -> list[str]:        #### FIX BY ADDING FINDING POSITIONS WITHOUT JOINTS
+                       ribbonGroup: str,
+                       jointChain: list[str] = []) -> list[str]:
     """ Create the follow joints and connect to ribbon.
 
     Return list of follow joints. """
 
     followJointName = f"{ribbonName}_FOLLOW_JNT_#"
     followJointGroup = f"{ribbonName}_followJoints"
-    followJointRadius = 0.1 * globalScale
+    followJointRadius = 0.5 * globalScale
     followJointList = []
 
     # fix hierarchy
     if not cmds.objExists(followJointGroup):
         cmds.group(name=followJointGroup, empty=True)
+        cmds.parent(followJointGroup, ribbonGroup)
         cmds.select(clear=True)
 
     # create joints
@@ -803,23 +775,6 @@ def createFollowJoints(ribbonName: str,
             # move to bind joint
             cmds.matchTransform(followJoint, bindJoint)
             cmds.select(clear=True)
-
-        # duplicate original joint chain
-        # duplicateChain = cmds.duplicate(jointChain[0], renameChildren=True)
-
-        # for joint in duplicateChain:
-        #     # unparent if not already parented to world
-        #     if cmds.listRelatives(joint, parent=True) != None:
-        #         cmds.parent(joint, world=True)
-
-        #     # rename joint and add to follow joint list
-        #     followJoint = cmds.rename(joint, joint.replace("BIND", "FOLLOW")[:-1])
-        #     followJointList.append(followJoint)
-
-        #     # set joint radius
-        #     cmds.setAttr(f"{followJoint}.radius", followJointRadius)
-
-        #     cmds.makeIdentity(followJoint, apply=True)
         
         cmds.select(clear=True)
 
@@ -830,7 +785,11 @@ def createFollowJoints(ribbonName: str,
     for joint in followJointList:
         cmds.select(joint, add=True)
 
-    cmds.UVPin(normalAxis="-Y", tangentAxis="X")
+    UVpin = f"{ribbonName}_UVpin"
+    cmds.UVPin()
+    cmds.rename("uvPin1", UVpin)
+    cmds.setAttr(f"{UVpin}.normalAxis", 1)
+    cmds.setAttr(f"{UVpin}.tangentAxis", 0)
 
     # group follow joints and fix orientations
     for joint in followJointList:
@@ -846,20 +805,21 @@ def createFollowJoints(ribbonName: str,
 
 def createControlJoints(ribbonName: str,
                         globalScale: float,
+                        ribbonGroup: str,
                         controlJointPositionList: list[list[float]],
-                        followJointList: list[str],
-                        isJointChain = False) -> list[str]:
+                        followJointList: list[str]) -> list[str]:
     """ Create control joints in the specified positions.
     
     Return list of control joints. """
 
-    controlJointName = f"{ribbonName}_CTRLJNT_#"
+    controlJointName = f"{ribbonName}_CTRL_JNT_#"
     controlJointList = []
-    controlJointRadius = 0.5 * globalScale
+    controlJointRadius = 2 * globalScale
     controlJointGroup = f"{ribbonName}_controlJoints"
 
     if not cmds.objExists(controlJointGroup):
         cmds.group(name=controlJointGroup, empty=True)
+        cmds.parent(controlJointGroup, ribbonGroup)
 
 
     for controlJointPosition in controlJointPositionList:
@@ -877,7 +837,7 @@ def createControlJoints(ribbonName: str,
 
         cmds.parent(controlJoint, controlJointGroup)
         cmds.makeIdentity(controlJoint, apply=True, rotate=True, translate=True)
-
+    
 
     return controlJointList
 
@@ -969,16 +929,16 @@ def _______________CREATE_CUSTOM_______________(): pass
 
 
 def createCustomNurbsPlane(ribbonName: str,
-                           globalScale: float,
                            spans: int,
-                           orientation: str):
+                           ribbonSize: float,
+                           facingAxis: str):
     """ Create the nurbs plane. """
 
-    width = globalScale * spans
+    width = ribbonSize * spans
 
-    if orientation == "X":
+    if facingAxis == "X":
         axis = [1, 0, 0]
-    elif orientation == "Y":
+    elif facingAxis == "Y":
         axis = [0, 1, 0]
     else:
         axis = [0, 0, 1]
@@ -996,17 +956,15 @@ def createCustomNurbsPlane(ribbonName: str,
 
 
 
-def createCustomControlJoints(ribbonName: str,
-                              globalScale: float,
-                              followJointList: list[str],
-                              midControls: int) -> list[str]:
+def createCustomControlJoints(midControls: int,
+                              followJointList: list[str]) -> list[str]:
     """ Create control joints for a custom ribbon.
     
     Return list of control joints. """
 
     startPosition, endPosition = getStartEndPosition(followJointList)
     controlJointPositionList = getMidControlJointPositions(midControls, startPosition, endPosition)
-    controlJointList = createControlJoints(ribbonName, globalScale, controlJointPositionList, followJointList)
+    controlJointList = createControlJoints(controlJointPositionList, followJointList)
 
 
     return controlJointList
@@ -1014,8 +972,8 @@ def createCustomControlJoints(ribbonName: str,
 
 
 def createCustomControls(ribbonName: str,
-                         controlJointList: list[str],
-                         controlSize: float):
+                         controlSize: float,
+                         controlJointList: list[str]):
     """ Create controls for the control joints on a custom ribbon. """
 
     ribbonWidth = getRibbonWidth(ribbonName)
@@ -1050,6 +1008,7 @@ def _______________CREATE_JOINT_______________(): pass
 
 def createNurbsPlaneFromJoints(ribbonName: str,
                                globalScale: float,
+                               ribbonGroup: str,
                                jointChain: list) -> int:
     """ Create the nurbs plane from a joint chain.
     
@@ -1060,7 +1019,7 @@ def createNurbsPlaneFromJoints(ribbonName: str,
     curve = cmds.curve(name="jointCurve", degree=3, editPoint=positions)
     
     # width of ribbon calculated from amount of joints and global scale
-    offsetAmount = (globalScale * len(jointChain) * 0.1) / 2
+    offsetAmount = (globalScale * len(jointChain) * 1) / 2
 
     # determine offset direction using cross product
     startVector = om.MVector(*positions[0])
@@ -1095,22 +1054,25 @@ def createNurbsPlaneFromJoints(ribbonName: str,
     cmds.delete(curve, curveA, curveB)
     cmds.select(clear=True)
 
+    cmds.parent(f"{ribbonName}_RIBBON", ribbonGroup)
+
     return len(positions) - 1
 
 
 
 def createJointControlJoints(ribbonName: str,
                              globalScale: float,
+                             midControls: int,
+                             ribbonGroup: str,
                              followJointList: list[str],
-                             jointChain: list[str],
-                             midControls: int) -> list[str]:
+                             jointChain: list[str]) -> list[str]:
     """ Create control joints for a joint ribbon.
     
     Return list of control joints. """
 
     startPosition, endPosition = getStartEndPosition(followJointList)
     controlJointPositionList = getMidControlJointPositions(midControls, startPosition, endPosition)
-    controlJointList = createControlJoints(ribbonName, globalScale, controlJointPositionList, followJointList)
+    controlJointList = createControlJoints(ribbonName, globalScale, ribbonGroup, controlJointPositionList, followJointList)
     newControlJointList = []
 
     # match transform to closest joint and rename
@@ -1125,20 +1087,19 @@ def createJointControlJoints(ribbonName: str,
 
         cmds.makeIdentity(newJointName, apply=True, rotate=True)
     
-
     return newControlJointList
 
 
 
-def createJointControls(ribbonName,
-                        controlJointList: list[str],
-                        size: float) -> list[str]:
+def createJointControls(ribbonName: str,
+                        controlSize: float,
+                        controlJointList: list[str]) -> list[str]:
     """ Create controls for the control joints on a custom ribbon.
 
     Return list of controls. """
 
     ribbonWidth = cmds.getAttr(f"{ribbonName}_RIBBON.maxValueV")
-    size = ribbonWidth * size
+    size = ribbonWidth * controlSize
     controlList = []
     controlGroup = f"{ribbonName}_controls"
 
@@ -1147,11 +1108,17 @@ def createJointControls(ribbonName,
 
 
     for controlJoint in controlJointList:
-        controlName = "_".join(controlJoint.split("_")[:-1])
+        control = controlJoint.replace("CTRL_JNT", "CTRL")
+        group = control.replace("CTRL", "GRP")
 
-        control, group = createControl(shape="circle", name=controlName, size=size)
-        controlList.append(control)
-        
+        if not cmds.objExists(control):
+            control, group = createControl(shape="circle", name=control, size=size)
+
+            # fix rotation if it's the cog joint
+            if control.split("_")[1] == "cog":
+                cmds.rotate(0, 0, 90, control)
+                cmds.makeIdentity(apply=True, rotate=True)
+            
         # move to control joint and transfer transforms
         cmds.matchTransform(group, controlJoint)
         transferTransformsToOPM(group)
@@ -1160,34 +1127,36 @@ def createJointControls(ribbonName,
         cmds.parent(group, f"{ribbonName}_controls")
         cmds.select(clear=True)
 
+        controlList.append(control)
+
+    # make first and last control orient constraint first and last follow joint
+    for control in [controlList[0], controlList[-1]]:
+        cmds.orientConstraint(control, control.replace("CTRL", "FOLLOW_JNT"))
+
     # DRAWING OVERRIDES
-    cmds.setAttr(f"{controlGroup}.overrideEnabled", True)
-    cmds.setAttr(f"{controlGroup}.overrideRGBColors", True)
 
     if controlList[0][0] == "L":
-        cmds.setAttr(f"{controlGroup}.overrideColorR", 1)
-        cmds.setAttr(f"{controlGroup}.overrideColorG", 0)
-        cmds.setAttr(f"{controlGroup}.overrideColorB", 0)
+        colour = "red"
     elif controlList[0][0] == "R":
-        cmds.setAttr(f"{controlGroup}.overrideColorR", 0)
-        cmds.setAttr(f"{controlGroup}.overrideColorG", 0)
-        cmds.setAttr(f"{controlGroup}.overrideColorB", 1)
+        colour = "green"
     else:
-        cmds.setAttr(f"{controlGroup}.overrideColorR", 1)
-        cmds.setAttr(f"{controlGroup}.overrideColorG", 1)
-        cmds.setAttr(f"{controlGroup}.overrideColorB", 0)
-    
+        colour = "yellow"
+
+    setDrawingOverrides(object=controlGroup, colour=colour)
+
     return controlList
 
 
 
 def createTweakControls(ribbonName: str,
+                        controlSize: float,
+                        ribbonGroup: str,
                         jointChain: list[str],
-                        size: float):
+                        controlList: list[str]):
     """ Create tweak controls to control the bind skeleton. """
 
     ribbonWidth = cmds.getAttr(f"{ribbonName}_RIBBON.maxValueV")
-    controlRadius = ribbonWidth * size
+    controlRadius = ribbonWidth * controlSize
     tweakControlsGroup = f"{ribbonName}_tweakControls"
     tweakControlList = []
 
@@ -1200,8 +1169,12 @@ def createTweakControls(ribbonName: str,
         followJoint = bindJoint.replace("BIND", "FOLLOW")
 
         control, group = createControl(shape="star", name=tweakControlName, size=controlRadius)
-
         tweakControlList.append(control)
+
+        # fix rotation if it's the cog joint
+        if control.split("_")[1] == "cog":
+            cmds.rotate(0, 0, 90, control)
+            cmds.makeIdentity(control, apply=True, rotate=True)
 
         # move control to follow joint and transfer transforms
         cmds.matchTransform(group, followJoint)
@@ -1220,28 +1193,51 @@ def createTweakControls(ribbonName: str,
     cmds.setAttr(f"{tweakControlsGroup}.overrideEnabled", True)
     cmds.setAttr(f"{tweakControlsGroup}.overrideRGBColors", True)
 
-    if tweakControlList[0][0] == "L":
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorR", 1)
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorG", 0.8)
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorB", 0.8)
-    elif tweakControlList[0][0] == "R":
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorR", 0.8)
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorG", 0.8)
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorB", 1)
-    else:
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorR", 1)
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorG", 1)
-        cmds.setAttr(f"{tweakControlsGroup}.overrideColorB", 0.8)
+    setDrawingOverrides(object=tweakControlsGroup, colour="white")
+
+
+    # VISIBILITY ATTRIBUTES
+
+    # create dummy group to hold attribute
+    switch = f"{ribbonName}_switch"
+    cmds.group(empty=True, name=switch)
+    cmds.parent(switch, ribbonGroup)
+
+    # create attribute
+    cmds.select(switch)
+    cmds.addAttr(attributeType="bool",
+                    longName="tweakControlVisibility",
+                    niceName="Tweak Controls Visibility")
+    cmds.setAttr(f"{switch}.tweakControlVisibility", keyable=True)
+    cmds.select(clear=True)
+
+    # connect to control group visibility
+    cmds.connectAttr(f"{switch}.tweakControlVisibility", f"{tweakControlsGroup}.visibility")
+
+    # set default value to on
+    cmds.setAttr(f"{switch}.tweakControlVisibility", True)
+
+    # create proxy attributes
+    cmds.select(clear=True)
+
+    for list in [controlList, tweakControlList]:
+        for control in list:
+            for attribute in ["tweakControlVisibility"]:
+                cmds.select(control)
+                cmds.addAttr(longName=attribute, proxy=f"{switch}.{attribute}")
+                cmds.setAttr(f"{control}.{attribute}", keyable=True)
+                cmds.select(clear=True)
+    
 
 
 
 def createFKhybridControls(ribbonName: str,
-                           size: float,
+                           controlSize: float,
                            controlList: list[str]):
     """ Create FK hybrid controls to control the IK controls. """
 
     ribbonWidth = cmds.getAttr(f"{ribbonName}_RIBBON.maxValueV")
-    size = ribbonWidth * size
+    size = ribbonWidth * controlSize
     FKcontrolList = []
 
     cmds.group(name=f"{ribbonName}_FK_controls", empty=True)
@@ -1271,25 +1267,16 @@ def createFKhybridControls(ribbonName: str,
         if i != 0:
             cmds.parentConstraint(f"{FKcontrolList[i-1]}", FKgroup, maintainOffset=True)
 
-        FKhyrbridControlsGroup = f"{ribbonName}_FK_controls"
-        cmds.parent(FKgroup, FKhyrbridControlsGroup)
+        FKhybridControlsGroup = f"{ribbonName}_FK_controls"
+        cmds.parent(FKgroup, FKhybridControlsGroup)
         cmds.select(clear=True)
 
         FKcontrolList.append(FKcontrol)
 
     # hierarchy fixes
-    cmds.parent(FKhyrbridControlsGroup, f"{ribbonName}_controls")
+    cmds.parent(FKhybridControlsGroup, f"{ribbonName}_controls")
 
     # VISIBILITY ATTRIBUTES
-
-    # add attribute divider
-    cmds.select(controlList[0])
-    cmds.addAttr(attributeType="enum",
-                 longName="optionsDivider",
-                 niceName="——————————",
-                 enumName="OPTIONS")
-    cmds.setAttr(f"{controlList[0]}.optionsDivider", channelBox=True)
-    cmds.select(clear=True)
 
     # create attribute
     cmds.select(controlList[0])
@@ -1308,28 +1295,13 @@ def createFKhybridControls(ribbonName: str,
 
     for FKIKcontrolList in [controlList[1:], FKcontrolList]:
         for control in FKIKcontrolList:
-            for attribute in ["optionsDivider", "FKcontrolVisibility"]:
+            for attribute in ["FKcontrolVisibility"]:
                 cmds.select(control)
                 cmds.addAttr(longName=attribute, proxy=f"{controlList[0]}.{attribute}")
                 cmds.setAttr(f"{control}.{attribute}", keyable=True)
                 cmds.select(clear=True)
 
-    # DRAWING OVERRIDES
-    cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideEnabled", True)
-    cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideRGBColors", True)
-
-    if FKIKcontrolList[0][0] == "L":
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorR", 1)
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorG", 0.8)
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorB", 0.8)
-    elif FKIKcontrolList[0][0] == "R":
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorR", 0.8)
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorG", 0.8)
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorB", 1)
-    else:
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorR", 1)
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorG", 1)
-        cmds.setAttr(f"{FKhyrbridControlsGroup}.overrideColorB", 0.8)
+    setDrawingOverrides(object=FKhybridControlsGroup, colour="orange")
     
 
 
@@ -1440,7 +1412,8 @@ def _______________CREATE_SURFACE_______________(): pass
 
 
 def createCurveFromEdge(curveType: str,
-                        simplifyCurveBox: str, *args):
+                        simplifyCurveBox: str,
+                        *args):
     """ Create a curve from an edge selection. """
 
     selection = cmds.ls(selection=True)
@@ -1675,12 +1648,14 @@ def buildCustomRibbon(ribbonNameField: str,
                       spansField: str,
                       customMidControlsField: str,
                       ribbonSizeField: str,
-                      directionMenu: str,
                       orientationMenu: str,
+                      axisMenu: str,
                       *args):
     """ Build a custom ribbon using the options specified in the UI. """
 
-    # BUILD NAMES FROM UI
+
+    # BUILD NAMES
+
     ribbonName = cmds.textField(ribbonNameField, query=True, text=True)
     globalScale = cmds.floatField(globalScaleField, query=True, value=True)
 
@@ -1689,10 +1664,10 @@ def buildCustomRibbon(ribbonNameField: str,
 
     spans = cmds.intField(spansField, query=True, value=True)
     midControls = cmds.intField(customMidControlsField, query=True, value=True)
-    ribbonSize = cmds.floatField(ribbonSizeField, query=True, value=True)
+    ribbonSize = cmds.floatField(ribbonSizeField, query=True, value=True) * globalScale
 
-    direction = cmds.optionMenu(directionMenu, query=True, value=True)
     orientation = cmds.optionMenu(orientationMenu, query=True, value=True)
+    facingAxis = cmds.optionMenu(axisMenu, query=True, value=True)
 
   
     # build ribbon if no errors occur
@@ -1701,34 +1676,25 @@ def buildCustomRibbon(ribbonNameField: str,
                    noContext=True)
 
     else:
-        if direction == "Vertical" and orientation == "Y":
-            cmds.error("Direction can't be vertical if the orientation is Y.",
+        if orientation == "Vertical" and facingAxis == "Y":
+            cmds.error("Orientation can't be vertical if the facing axis is Y.",
                        noContext=True)
 
         else:
             ribbonName = checkNameForDup(ribbonName)
 
-            createCustomNurbsPlane(ribbonName=ribbonName,
-                                   globalScale=globalScale,
-                                   spans=spans,
-                                   orientation=orientation)
+            createCustomNurbsPlane(ribbonName, spans, ribbonSize, facingAxis)
 
-            followJointList = createFollowJoints(ribbonName=ribbonName,
-                                                 globalScale=globalScale)
+            followJointList = createFollowJoints(ribbonName, globalScale)
 
-            if direction == "Vertical":
-                cmds.setAttr(f"{ribbonName}_RIBBON.rotate{orientation}", -90)
+            if orientation == "Vertical":
+                cmds.setAttr(f"{ribbonName}_RIBBON.rotate{facingAxis}", -90)
                 cmds.makeIdentity(f"{ribbonName}_RIBBON", apply=True, rotate=True)
 
             if addControls:
-                controlJointList = createCustomControlJoints(ribbonName=ribbonName,
-                                                             globalScale=globalScale,
-                                                             followJointList=followJointList,
-                                                             midControls=midControls)
+                controlJointList = createCustomControlJoints(followJointList, midControls)
                 skinJoints(f"{ribbonName}_RIBBON", controlJointList)
-                createCustomControls(ribbonName=ribbonName,
-                                     controlJointList=controlJointList,
-                                     controlSize=controlSize)
+                createCustomControls(ribbonName, controlSize, controlJointList)
 
     cmds.select(clear=True)
 
@@ -1739,9 +1705,9 @@ def buildJointRibbon(ribbonNameField: str,
                      addControlsBox: str,
                      controlSizeField: str,
                      jointMidControlsField: str,
-                     tweakControlsBox: str,
-                     FKhybridControlsBox: str,
-                     IKsplineBox: str,
+                     addTweakControlsBox: str,
+                     addFKhybridControlsBox: str,
+                     addIKsplineBox: str,
                      *args):
     """ Build a custom ribbon using the options specified in the UI. """
 
@@ -1754,11 +1720,24 @@ def buildJointRibbon(ribbonNameField: str,
     controlSize = cmds.floatField(controlSizeField, query=True, value=True)
 
     midControls = cmds.intField(jointMidControlsField, query=True, value=True)
-    tweakControls = cmds.checkBox(tweakControlsBox, query=True, value=True)
-    FKhybridControls = cmds.checkBox(FKhybridControlsBox, query=True, value=True)
-    IKspline = cmds.checkBox(IKsplineBox, query=True, value=True)
+    addTweakControls = cmds.checkBox(addTweakControlsBox, query=True, value=True)
+    addFKhybridControls = cmds.checkBox(addFKhybridControlsBox, query=True, value=True)
+    addIKspline = cmds.checkBox(addIKsplineBox, query=True, value=True)
 
     selection = cmds.ls(selection=True, type="joint")
+
+    # hierarchy
+    rigGroup = "RIG_DO_NOT_TOUCH"
+    controlGroup = "controls"
+    wsLocator = "C_world_LOC"
+    ribbonGroup = f"{ribbonName}_rig"
+    ribbonControlGroup = f"{ribbonName}_controls"
+
+    cmds.group(empty=True, name=ribbonGroup)
+    cmds.group(empty=True, name=ribbonControlGroup)
+    cmds.parent(ribbonGroup, rigGroup)
+    cmds.parent(ribbonControlGroup, controlGroup)
+
 
     # build ribbon if no errors occur
     if len(ribbonName) == 0:
@@ -1779,49 +1758,34 @@ def buildJointRibbon(ribbonNameField: str,
         startJoint = selection[0]
         endJoint = selection[1]
 
-        jointChain = getJointChain(startJoint=startJoint, endJoint=endJoint)
-        spans = createNurbsPlaneFromJoints(ribbonName=ribbonName,
-                                           globalScale=globalScale,
-                                           jointChain=jointChain)
+        jointChain = getJointChain(startJoint, endJoint)
+        createNurbsPlaneFromJoints(ribbonName, globalScale, ribbonGroup, jointChain)
 
-        followJointList = createFollowJoints(ribbonName=ribbonName,
-                                             globalScale=globalScale,
-                                             jointChain=jointChain)
+        followJointList = createFollowJoints(ribbonName, globalScale, ribbonGroup, jointChain)
         
         if addControls:
-            controlJointList = createJointControlJoints(ribbonName=ribbonName,
-                                                        globalScale=globalScale,
-                                                        followJointList=followJointList,
-                                                        jointChain=jointChain,
-                                                        midControls=midControls)
-            controlList = createJointControls(ribbonName=ribbonName,
-                                              controlJointList=controlJointList,
-                                              size=controlSize)
+            controlJointList = createJointControlJoints(ribbonName, globalScale, midControls,
+                                                        ribbonGroup, followJointList, jointChain)
+            controlList = createJointControls(ribbonName, controlSize, controlJointList)
         
-            if IKspline:
-                curveName = createSplineIK(ribbonName=ribbonName,
-                                           jointChain=jointChain,
-                                           controlJointList=controlJointList,
-                                           followJointList=followJointList)
+            if addIKspline:
+                curveName = createSplineIK(ribbonName, jointChain, controlJointList,
+                                           followJointList)
 
-                skinJoints(geometryName=curveName, jointList=controlJointList)
-                skinJoints(geometryName=f"{ribbonName}_RIBBON", jointList=jointChain)
+                skinJoints(curveName, controlJointList)
+                skinJoints(f"{ribbonName}_RIBBON", jointChain)
 
             else:
-                skinJoints(geometryName=f"{ribbonName}_RIBBON", jointList=controlJointList)
+                skinJoints(f"{ribbonName}_RIBBON", controlJointList)
                 # connectRibbonToJoints(jointChain=jointChain, followJointList=followJointList)
             
-            if tweakControls:
-                createTweakControls(ribbonName=ribbonName,
-                                    jointChain=jointChain,
-                                    size=controlSize)
+            if addTweakControls:
+                createTweakControls(ribbonName, controlSize, ribbonGroup, jointChain, controlList)
 
-            if FKhybridControls:
-                createFKhybridControls(ribbonName=ribbonName,
-                                       size=controlSize,
-                                       controlList=controlList)
+            if addFKhybridControls:
+                createFKhybridControls(ribbonName, controlSize, controlList)
 
-
+    print("Successfully rigged!")
     cmds.select(clear=True)
 
 
@@ -1871,8 +1835,7 @@ def buildSurfaceRibbon(ribbonNameField: str,
         if closedRibbon:
             spans = spans - 1
 
-        followJointList = createFollowJoints(ribbonName=ribbonName,
-                                             globalScale=globalScale)
+        followJointList = createFollowJoints()
         
         # follicleList = createFollicles(ribbonName=ribbonName)
         # bindJointList = createBindJoints(ribbonName=ribbonName,
@@ -1880,14 +1843,10 @@ def buildSurfaceRibbon(ribbonNameField: str,
         #                                  follicleList=follicleList)
 
         if addControls:
-            controlJointList = createSurfaceControlJoints(ribbonName=ribbonName,
-                                                          globalScale=globalScale,
-                                                          followJointList=followJointList,
+            controlJointList = createSurfaceControlJoints(followJointList=followJointList,
                                                           controlRatio=controlRatio)
             skinJoints(geometryName=f"{ribbonName}_RIBBON", jointList=controlJointList)
-            createSurfaceControls(ribbonName=ribbonName,
-                                  controlJointList=controlJointList,
-                                  controlSize=controlSize,
+            createSurfaceControls(controlJointList=controlJointList,
                                   controlOffset=controlOffset)
 
 
